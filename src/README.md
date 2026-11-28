@@ -6,7 +6,7 @@ A super simple FastAPI application that allows students to view and sign up for 
 
 - View all available extracurricular activities
 - Sign up for activities using a school email
-- Register separate student and staff profiles
+- Register separate student and staff profiles, with student email verification
 - Log in with role-based access to profile views
 - Deactivate accounts and recover passwords
 
@@ -35,6 +35,8 @@ A super simple FastAPI application that allows students to view and sign up for 
 | GET    | `/activities`                                                     | Get all activities with their details and current participant count |
 | POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up for an activity                                             |
 | POST   | `/students`                                                       | Create a student profile and account                               |
+| POST   | `/students/verify`                                                | Verify the student's email address                                 |
+| POST   | `/students/verification/request`                                  | Resend an expired verification token (one-minute cooldown)         |
 | POST   | `/staff`                                                          | Create a staff profile using the staff registration key             |
 | POST   | `/accounts/login`                                                 | Log in and receive a bearer token                                   |
 | GET    | `/students`                                                       | List student profiles (staff only)                                  |
@@ -65,11 +67,13 @@ The application uses a simple data model with meaningful identifiers:
 All profile, session, and activity data is stored in memory and resets when the server restarts.
 
 Set `STAFF_REGISTRATION_KEY` before starting the server to enable staff account creation.
+Student accounts remain inactive until the one-time verification token sent by email is
+confirmed. Configure SMTP before student registration or password recovery.
 Registered students must use their bearer token to sign themselves up or unregister;
 staff can manage registered participants. The legacy email-only activity flow remains
 available for addresses without a profile.
-To deliver password reset tokens, configure `SMTP_HOST` and optionally `SMTP_PORT`,
-`SMTP_FROM`, `SMTP_USERNAME`, and `SMTP_PASSWORD`. Reset requests intentionally return
+Configure `SMTP_HOST` and optionally `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, and
+`SMTP_PASSWORD` to send verification and password reset tokens. Reset requests intentionally return
 the same response whether or not an account exists. Authenticated requests use
 the standard bearer-token authorization header. Student accounts can only view their own
 profile; staff accounts can view profiles and change account status.

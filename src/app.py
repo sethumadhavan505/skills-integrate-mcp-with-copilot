@@ -94,6 +94,8 @@ staff = {}
 credentials = {}
 sessions = {}
 password_reset_tokens = {}
+email_verification_tokens = {}
+email_verification_resend_after = {}
 
 
 class ProfileInput(BaseModel):
@@ -162,6 +164,15 @@ class LoginInput(BaseModel):
 
 
 class PasswordResetInput(BaseModel):
+    email: str
+
+
+class EmailVerificationInput(BaseModel):
+    email: str
+    token: str = Field(..., min_length=1)
+
+
+class EmailVerificationRequest(BaseModel):
     email: str
 
 
@@ -234,17 +245,17 @@ def _require_staff(account=Depends(_current_account)):
     return account
 
 
-def _send_password_reset_email(email, token):
+def _send_account_token_email(email, subject, purpose, token):
     smtp_host = os.getenv("SMTP_HOST")
     if not smtp_host:
         return False
 
     message = EmailMessage()
-    message["Subject"] = "Mergington High School password reset"
+    message["Subject"] = subject
     message["From"] = os.getenv("SMTP_FROM", "noreply@mergington.edu")
     message["To"] = email
     message.set_content(
-        "Use this one-time token to reset your password. "
+        f"Use this one-time token to {purpose}. "
         "It expires in 30 minutes:\n\n" + token
     )
 
@@ -258,6 +269,24 @@ def _send_password_reset_email(email, token):
     return True
 
 
+def _send_password_reset_email(email, token):
+    return _send_account_token_email(
+        email,
+        "Mergington High School password reset",
+        "reset your password",
+        token,
+    )
+
+
+def _send_student_verification_email(email, token):
+    return _send_account_token_email(
+        email,
+        "Verify your Mergington High School account",
+        "verify your email address",
+        token,
+    )
+
+
 @app.post("/students", status_code=201)
 def create_student(student: StudentInput):
     profile = _model_data(student)
@@ -266,10 +295,79 @@ def create_student(student: StudentInput):
     if email in credentials:
         raise HTTPException(status_code=409, detail="An account already exists")
 
-    profile.update({"email": email, "status": "active"})
+    profile.update({"email": email, "status": "inactive", "email_verified": False})
     students[email] = profile
     credentials[email] = _password_hash(password)
+
+    token = secrets.token_urlsafe(32)
+    email_verification_tokens[email] = {
+        "token_hash": hashlib.sha256(token.encode()).hexdigest(),
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
+    }
+    try:
+        if not _send_student_verification_email(email, token):
+            raise RuntimeError("Email verification delivery is not configured")
+    except (OSError, RuntimeError, smtplib.SMTPException, ValueError):
+        students.pop(email, None)
+        credentials.pop(email, None)
+        email_verification_tokens.pop(email, None)
+        email_verification_resend_after.pop(email, None)
+        raise HTTPException(
+            status_code=503, detail="Email verification is temporarily unavailable"
+        )
+    email_verification_resend_after[email] = datetime.now(timezone.utc) + timedelta(
+        minutes=1
+    )
+
     return _public_profile(profile)
+
+
+@app.post("/students/verify")
+def verify_student_email(verification: EmailVerificationInput):
+    email = verification.email.strip().lower()
+    token_record = email_verification_tokens.get(email)
+    profile = students.get(email)
+    if (
+        not profile
+        or profile["email_verified"]
+        or not token_record
+        or token_record["expires_at"] <= datetime.now(timezone.utc)
+        or not hmac.compare_digest(
+            token_record["token_hash"],
+            hashlib.sha256(verification.token.encode()).hexdigest(),
+        )
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired verification token")
+
+    profile["email_verified"] = True
+    profile["status"] = "active"
+    email_verification_tokens.pop(email, None)
+    email_verification_resend_after.pop(email, None)
+    return {"message": "Email verified successfully", "status": profile["status"]}
+
+
+@app.post("/students/verification/request")
+def request_student_verification(reset_request: EmailVerificationRequest):
+    email = reset_request.email.strip().lower()
+    profile = students.get(email)
+    now = datetime.now(timezone.utc)
+    if (
+        profile
+        and not profile["email_verified"]
+        and email_verification_resend_after.get(email, now) <= now
+    ):
+        token = secrets.token_urlsafe(32)
+        try:
+            if _send_student_verification_email(email, token):
+                email_verification_tokens[email] = {
+                    "token_hash": hashlib.sha256(token.encode()).hexdigest(),
+                    "expires_at": now + timedelta(minutes=30),
+                }
+                email_verification_resend_after[email] = now + timedelta(minutes=1)
+        except (OSError, smtplib.SMTPException, ValueError):
+            pass
+
+    return {"message": "If that account requires verification, instructions were sent"}
 
 
 @app.post("/staff", status_code=201)
@@ -391,6 +489,12 @@ def update_account_status(
     role, profile = _get_account(email)
     if not profile:
         raise HTTPException(status_code=404, detail="Account not found")
+    if (
+        role == "student"
+        and not profile["email_verified"]
+        and status_update.status == "active"
+    ):
+        raise HTTPException(status_code=400, detail="Student email must be verified first")
     profile["status"] = status_update.status
     return {"email": email, "role": role, "status": profile["status"]}
 
