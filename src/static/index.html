@@ -46,6 +46,25 @@
     </section>
 
     <main>
+      <section id="account-container">
+        <h3>Complaint account</h3>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-email">School email:</label>
+            <input type="email" id="login-email" required autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password:</label>
+            <input type="password" id="login-password" required autocomplete="current-password" />
+          </div>
+          <button type="submit">Sign In</button>
+        </form>
+        <div id="account-info" class="hidden">
+          <p id="signed-in-user"></p>
+          <button id="logout-button" type="button">Sign Out</button>
+        </div>
+      </section>
+
       <section id="activities-container">
         <h3>Available Activities</h3>
         <div id="activities-list">
@@ -71,6 +90,34 @@
           <button type="submit">Sign Up</button>
         </form>
         <div id="message" class="hidden"></div>
+      </section>
+
+      <section id="complaint-container">
+        <h3>Complaints and Issues</h3>
+        <form id="complaint-form" class="hidden">
+          <div class="form-group">
+            <label for="complaint-subject">Subject:</label>
+            <input id="complaint-subject" maxlength="120" required />
+          </div>
+          <div class="form-group">
+            <label for="complaint-details">Details:</label>
+            <textarea id="complaint-details" maxlength="5000" rows="5" required></textarea>
+          </div>
+          <div class="form-group">
+            <label for="complaint-activity">Related activity (optional):</label>
+            <select id="complaint-activity">
+              <option value="">-- No activity --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="complaint-attachment">Supporting document (optional, max 5 MB):</label>
+            <input id="complaint-attachment" type="file" />
+          </div>
+          <button type="submit">Submit Complaint</button>
+        </form>
+        <div id="complaints-list">
+          <p>Sign in to view complaint threads.</p>
+        </div>
       </section>
     </main>
 

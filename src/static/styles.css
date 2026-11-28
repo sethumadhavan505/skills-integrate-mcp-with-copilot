@@ -5,6 +5,39 @@
   font-family: Arial, sans-serif;
 }
 
+.complaint-card {
+  margin: 15px 0;
+  padding: 15px;
+  border: 1px solid #d5e8b8;
+  border-radius: 5px;
+  background-color: #fbfdf8;
+}
+
+.complaint-card h4 {
+  margin-bottom: 8px;
+  color: #4d7c0f;
+}
+
+.complaint-card p,
+.complaint-thread {
+  margin-bottom: 10px;
+}
+
+.complaint-status {
+  font-weight: bold;
+}
+
+.complaint-thread {
+  padding: 10px;
+  border-left: 3px solid #d5e8b8;
+}
+
+.complaint-card button,
+.complaint-card select,
+.complaint-card textarea {
+  margin: 5px 5px 5px 0;
+}
+
 body {
   font-family: Arial, sans-serif;
   line-height: 1.6;
@@ -206,7 +239,9 @@ section h3 {
 }
 
 .form-group input,
-.form-group select {
+.form-group select,
+.form-group textarea,
+.complaint-card textarea {
   width: 100%;
   padding: 10px;
   border: 1px solid #ddd;
