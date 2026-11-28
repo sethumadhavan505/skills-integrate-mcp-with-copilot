@@ -55,6 +55,30 @@ header h1 {
   margin-bottom: 10px;
 }
 
+.staff-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+#staff-login-form:not(.hidden) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+#staff-login-form input {
+  width: 150px;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
 main {
   display: flex;
   flex-wrap: wrap;
@@ -190,6 +214,42 @@ section h3 {
   background-color: #ffebee;
 }
 
+.attendance-section {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px dashed #ccc;
+}
+
+.attendance-summary {
+  font-weight: bold;
+}
+
+.attendance-list {
+  list-style: none;
+}
+
+.attendance-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.attendance-status {
+  min-width: 90px;
+  text-transform: capitalize;
+}
+
+.attendance-button {
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.attendance-button.absent {
+  background-color: #a33;
+}
+
 .participants-section p {
   color: #777;
   font-style: italic;
@@ -227,6 +287,11 @@ button {
 
 button:hover {
   background-color: #365314;
+}
+
+#staff-message,
+#attendance-result {
+  flex-basis: 100%;
 }
 
 .message {
