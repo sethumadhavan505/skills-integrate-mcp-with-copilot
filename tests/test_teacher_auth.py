@@ -1,12 +1,25 @@
 import json
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
 
 import manage_teachers
 import teacher_auth
 from app import app, require_teacher
+
+
+class ElementIdCollector(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = []
+
+    def handle_starttag(self, _tag, attrs):
+        super().handle_starttag(_tag, attrs)
+        for name, value in attrs:
+            if name == "id":
+                self.ids.append(value)
 
 
 class TeacherAuthTests(unittest.TestCase):
@@ -72,7 +85,7 @@ class TeacherAuthTests(unittest.TestCase):
     def test_mutation_routes_require_teacher_but_activity_listing_does_not(self):
         routes = {route.path: route for route in app.routes}
         for path in (
-            "/auth/login",
+            "/auth/teacher-login",
             "/activities/{activity_name}/signup",
             "/activities/{activity_name}/unregister",
         ):
@@ -85,6 +98,13 @@ class TeacherAuthTests(unittest.TestCase):
         self.assertFalse(
             routes["/activities"].dependant.dependencies
         )
+
+    def test_page_element_ids_are_unique(self):
+        html_path = Path(__file__).parent.parent / "src/static/index.html"
+        parser = ElementIdCollector()
+        parser.feed(html_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(len(parser.ids), len(set(parser.ids)))
 
 
 if __name__ == "__main__":
