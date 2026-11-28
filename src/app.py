@@ -5,7 +5,14 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-from fastapi import FastAPI, HTTPException
+from datetime import datetime, timezone
+import hmac
+import os
+import secrets
+from typing import Optional
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field, HttpUrl, root_validator, validator
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 import os
@@ -77,6 +84,98 @@ activities = {
     }
 }
 
+point_rules = {"first": 3, "second": 2, "third": 1, "participation": 0}
+staff_sessions = set()
+
+
+class StaffCredentials(BaseModel):
+    username: str
+    password: str
+
+
+class PointRules(BaseModel):
+    first: int = Field(ge=0)
+    second: int = Field(ge=0)
+    third: int = Field(ge=0)
+    participation: int = Field(ge=0)
+
+
+class ActivityResult(BaseModel):
+    summary: str = Field(min_length=1, max_length=2000)
+    attachment_url: Optional[HttpUrl] = None
+    first_place: list[str] = Field(default_factory=list)
+    second_place: list[str] = Field(default_factory=list)
+    third_place: list[str] = Field(default_factory=list)
+    participation: list[str] = Field(default_factory=list)
+
+    @validator("summary")
+    def summary_must_not_be_blank(cls, value):
+        if not value.strip():
+            raise ValueError("Summary cannot be blank")
+        return value.strip()
+
+    @validator("first_place", "second_place", "third_place", "participation")
+    def participants_must_be_unique(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Each participant may only be listed once")
+        return value
+
+    @root_validator(skip_on_failure=True)
+    def outcomes_must_be_distinct(cls, values):
+        participants = (
+            values.get("first_place", [])
+            + values.get("second_place", [])
+            + values.get("third_place", [])
+            + values.get("participation", [])
+        )
+        if len(participants) != len(set(participants)):
+            raise ValueError("A participant cannot have multiple outcomes")
+        return values
+
+
+def require_staff(authorization: Optional[str]):
+    token = authorization.removeprefix("Bearer ").strip() if authorization else ""
+    if not token or token not in staff_sessions:
+        raise HTTPException(status_code=401, detail="Staff login required")
+
+
+def points_by_student():
+    totals = {}
+    for activity in activities.values():
+        for result in activity.get("results", []):
+            for entry in result["participants"]:
+                email = entry["email"]
+                totals[email] = totals.get(email, 0) + entry["points"]
+    return totals
+
+
+def ranked_students():
+    totals = points_by_student()
+    ordered = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    rankings = []
+    current_rank = 0
+    previous_points = None
+    for index, (email, points) in enumerate(ordered, start=1):
+        if points != previous_points:
+            current_rank = index
+            previous_points = points
+        rankings.append({"rank": current_rank, "email": email, "points": points})
+    return rankings
+
+
+def result_participants(result):
+    outcomes = (
+        ("first_place", "first"),
+        ("second_place", "second"),
+        ("third_place", "third"),
+        ("participation", "participation"),
+    )
+    return [
+        {"email": email, "place": place, "points": point_rules[place]}
+        for field, place in outcomes
+        for email in result[field]
+    ]
+
 
 @app.get("/")
 def root():
@@ -86,6 +185,126 @@ def root():
 @app.get("/activities")
 def get_activities():
     return activities
+
+
+@app.post("/staff/login")
+def staff_login(credentials: StaffCredentials):
+    username = os.environ.get("STAFF_USERNAME")
+    password = os.environ.get("STAFF_PASSWORD")
+    if not username or not password:
+        raise HTTPException(status_code=503, detail="Staff credentials are not configured")
+    if not (
+        hmac.compare_digest(credentials.username, username)
+        and hmac.compare_digest(credentials.password, password)
+    ):
+        raise HTTPException(status_code=401, detail="Invalid staff credentials")
+    token = secrets.token_urlsafe(32)
+    staff_sessions.add(token)
+    return {"access_token": token, "token_type": "bearer"}
+
+
+@app.get("/points/config")
+def get_point_rules():
+    return point_rules
+
+
+@app.put("/points/config")
+def update_point_rules(rules: PointRules, authorization: Optional[str] = Header(None)):
+    require_staff(authorization)
+    point_rules.update(rules.model_dump())
+    return point_rules
+
+
+@app.post("/activities/{activity_name}/results", status_code=201)
+def publish_result(
+    activity_name: str,
+    result: ActivityResult,
+    authorization: Optional[str] = Header(None),
+):
+    require_staff(authorization)
+    if activity_name not in activities:
+        raise HTTPException(status_code=404, detail="Activity not found")
+
+    placements = (
+        ("first_place", "first"),
+        ("second_place", "second"),
+        ("third_place", "third"),
+        ("participation", "participation"),
+    )
+    result_data = result.model_dump()
+    entered_emails = [email for field, _ in placements for email in result_data[field]]
+    if not entered_emails:
+        raise HTTPException(status_code=400, detail="At least one participant is required")
+    unknown_emails = set(entered_emails) - set(activities[activity_name]["participants"])
+    if unknown_emails:
+        raise HTTPException(status_code=400, detail="All result participants must be signed up")
+
+    record = {
+        "id": secrets.token_hex(8),
+        "published_at": datetime.now(timezone.utc).isoformat(),
+        "summary": result.summary,
+        "attachment_url": str(result.attachment_url) if result.attachment_url else None,
+        "participants": result_participants(result_data),
+    }
+    activities[activity_name].setdefault("results", []).append(record)
+    return record
+
+
+@app.get("/rankings")
+def get_rankings():
+    return ranked_students()
+
+
+@app.get("/students/{email}/dashboard")
+def get_student_dashboard(email: str):
+    results = []
+    recent_participation = []
+    for activity_name, activity in activities.items():
+        if email in activity["participants"]:
+            recent_participation.append({"activity": activity_name})
+        for result in activity.get("results", []):
+            participant_result = next(
+                (person for person in result["participants"] if person["email"] == email),
+                None,
+            )
+            if participant_result:
+                results.append({
+                    "activity": activity_name,
+                    "summary": result["summary"],
+                    "published_at": result["published_at"],
+                    "attachment_url": result["attachment_url"],
+                    "place": participant_result["place"],
+                    "points": participant_result["points"],
+                })
+    results.sort(key=lambda result: result["published_at"], reverse=True)
+    student_ranking = next(
+        (entry for entry in ranked_students() if entry["email"] == email),
+        {"rank": None, "email": email, "points": 0},
+    )
+    return {
+        **student_ranking,
+        "recent_participation": recent_participation,
+        "recent_results": results[:5],
+    }
+
+
+@app.get("/reports/results")
+def report_results(authorization: Optional[str] = Header(None)):
+    require_staff(authorization)
+    return [
+        {
+            "activity": activity_name,
+            "results": activity.get("results", []),
+        }
+        for activity_name, activity in activities.items()
+        if activity.get("results")
+    ]
+
+
+@app.get("/reports/points")
+def report_points(authorization: Optional[str] = Header(None)):
+    require_staff(authorization)
+    return ranked_students()
 
 
 @app.post("/activities/{activity_name}/signup")
