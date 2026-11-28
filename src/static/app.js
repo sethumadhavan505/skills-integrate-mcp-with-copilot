@@ -3,6 +3,83 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const certificateForm = document.getElementById("certificate-form");
+  const certificateEmail = document.getElementById("certificate-email");
+  const certificateActivity = document.getElementById("certificate-activity");
+  const certificateMessage = document.getElementById("certificate-message");
+  const certificatePreview = document.getElementById("certificate-preview");
+  const certificateActions = document.getElementById("certificate-actions");
+
+  function showCertificate(certificate) {
+    document.getElementById("certificate-department").textContent =
+      certificate.department;
+    document.querySelector(".certificate-title").textContent =
+      certificate.certificate_type;
+    document.getElementById("certificate-student").textContent =
+      certificate.student_name;
+    document.getElementById("certificate-text").textContent =
+      `${certificate.achievement_text} in ${certificate.activity}.`;
+    document.getElementById("certificate-date").textContent =
+      certificate.date;
+    document.getElementById("certificate-staff").textContent =
+      certificate.organizing_staff;
+    certificatePreview.classList.remove("hidden");
+    certificateActions.classList.remove("hidden");
+  }
+
+  certificateForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = certificateEmail.value.trim();
+    const activity = certificateActivity.value;
+    certificateMessage.className = "hidden";
+    certificatePreview.classList.add("hidden");
+    certificateActions.classList.add("hidden");
+
+    try {
+      const url = activity
+        ? `/certificates/${encodeURIComponent(activity)}?email=${encodeURIComponent(email)}`
+        : `/certificates?email=${encodeURIComponent(email)}`;
+      const response = await fetch(url);
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || "Certificate not available");
+      }
+
+      if (activity) {
+        showCertificate(data);
+      } else if (Array.isArray(data) && data.length > 0) {
+        certificateActivity.innerHTML =
+          '<option value="">All available certificates</option>' +
+          [...new Set(data.map((item) => item.activity))]
+            .map((name) => `<option value="${name}">${name}</option>`)
+            .join("");
+        showCertificate(data[0]);
+      } else {
+        certificateMessage.textContent =
+          "No published participation or result certificate is available.";
+        certificateMessage.className = "error";
+        certificateMessage.classList.remove("hidden");
+      }
+    } catch (error) {
+      certificateMessage.textContent = error.message;
+      certificateMessage.className = "error";
+      certificateMessage.classList.remove("hidden");
+    }
+  });
+
+  document.getElementById("print-certificate").addEventListener("click", () => {
+    window.print();
+  });
+
+  document.getElementById("download-certificate").addEventListener("click", () => {
+    const certificateHtml = `<!doctype html><html><head><meta charset="utf-8"><title>Certificate</title><style>@page{size:landscape;margin:0.5in}body{font-family:Arial,sans-serif;text-align:center;padding:10%}article{border:8px double #365314;padding:8%}</style></head><body><article>${certificatePreview.innerHTML}</article></body></html>`;
+    const blob = new Blob([certificateHtml], { type: "text/html" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "mergington-certificate.html";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
 
   // Function to fetch activities from API
   async function fetchActivities() {

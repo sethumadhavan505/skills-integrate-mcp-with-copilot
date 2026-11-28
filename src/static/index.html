@@ -72,6 +72,39 @@
         </form>
         <div id="message" class="hidden"></div>
       </section>
+
+      <section id="certificates-container">
+        <h3>Certificates</h3>
+        <form id="certificate-form">
+          <div class="form-group">
+            <label for="certificate-email">Student Email:</label>
+            <input type="email" id="certificate-email" required placeholder="student@mergington.edu" />
+          </div>
+          <div class="form-group">
+            <label for="certificate-activity">Activity:</label>
+            <select id="certificate-activity">
+              <option value="">All available certificates</option>
+            </select>
+          </div>
+          <button type="submit">View Certificate</button>
+        </form>
+        <div id="certificate-message" class="hidden"></div>
+        <article id="certificate-preview" class="certificate-preview hidden" aria-label="Certificate preview">
+          <div class="certificate-border">
+            <p class="certificate-department" id="certificate-department"></p>
+            <p class="certificate-title">Certificate of Achievement</p>
+            <p>This certifies that</p>
+            <h2 id="certificate-student"></h2>
+            <p id="certificate-text"></p>
+            <p class="certificate-date"><strong>Date:</strong> <span id="certificate-date"></span></p>
+            <p class="certificate-staff"><strong>Organized by:</strong> <span id="certificate-staff"></span></p>
+          </div>
+        </article>
+        <div id="certificate-actions" class="certificate-actions hidden">
+          <button type="button" id="print-certificate">Print / Download</button>
+          <button type="button" id="download-certificate">Download</button>
+        </div>
+      </section>
     </main>
 
     <footer>
