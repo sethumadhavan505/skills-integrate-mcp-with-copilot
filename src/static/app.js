@@ -4,22 +4,27 @@ document.addEventListener("DOMContentLoaded", () => {
   const complaintActivitySelect = document.getElementById("complaint-activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
-<<<<<<< HEAD
   const accountButton = document.getElementById("account-button");
   const accountMenu = document.getElementById("account-menu");
-  const loginButton = document.getElementById("login-button");
-  const logoutButton = document.getElementById("logout-button");
-  const loginDialog = document.getElementById("login-dialog");
-  const loginForm = document.getElementById("login-form");
-  const loginError = document.getElementById("login-error");
+  const teacherLoginButton = document.getElementById("login-button");
+  const teacherLogoutButton = document.getElementById("teacher-logout-button");
+  const teacherLoginDialog = document.getElementById("teacher-login-dialog");
+  const teacherLoginForm = document.getElementById("teacher-login-form");
+  const teacherLoginError = document.getElementById("teacher-login-error");
   const teacherStatus = document.getElementById("teacher-status");
   let teacherAuthorization = null;
+  const loginForm = document.getElementById("login-form");
+  const accountInfo = document.getElementById("account-info");
+  const complaintForm = document.getElementById("complaint-form");
+  const complaintsList = document.getElementById("complaints-list");
+  let currentUser = null;
+  let authorization = null;
 
   function updateTeacherControls(username = null) {
     const isTeacher = username !== null;
     signupForm.classList.toggle("hidden", !isTeacher);
-    logoutButton.classList.toggle("hidden", !isTeacher);
-    loginButton.classList.toggle("hidden", isTeacher);
+    teacherLogoutButton.classList.toggle("hidden", !isTeacher);
+    teacherLoginButton.classList.toggle("hidden", isTeacher);
     teacherStatus.textContent = isTeacher
       ? `Signed in as ${username}.`
       : "Sign in as staff to manage registrations.";
@@ -43,22 +48,12 @@ document.addEventListener("DOMContentLoaded", () => {
       return entities[character];
     });
   }
-=======
-  const loginForm = document.getElementById("login-form");
-  const accountInfo = document.getElementById("account-info");
-  const complaintForm = document.getElementById("complaint-form");
-  const complaintsList = document.getElementById("complaints-list");
-  let currentUser = null;
-  let authorization = null;
->>>>>>> origin/main
 
   function showMessage(message, type) {
     messageDiv.textContent = message;
     messageDiv.className = type;
     messageDiv.classList.remove("hidden");
-<<<<<<< HEAD
     setTimeout(() => messageDiv.classList.add("hidden"), 5000);
-=======
   }
 
   async function complaintRequest(url, options = {}) {
@@ -182,7 +177,6 @@ document.addEventListener("DOMContentLoaded", () => {
       complaintsList.replaceChildren();
       addText(complaintsList, "p", error.message);
     }
->>>>>>> origin/main
   }
 
   // Function to fetch activities from API
@@ -193,12 +187,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Clear loading message
       activitiesList.innerHTML = "";
-<<<<<<< HEAD
-      activitySelect.replaceChildren(activitySelect.options[0]);
-=======
       activitySelect.replaceChildren(new Option("-- Select an activity --", ""));
       complaintActivitySelect.replaceChildren(new Option("-- No activity --", ""));
->>>>>>> origin/main
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -272,28 +262,28 @@ document.addEventListener("DOMContentLoaded", () => {
     accountMenu.classList.toggle("hidden", isExpanded);
   });
 
-  loginButton.addEventListener("click", () => {
+  teacherLoginButton.addEventListener("click", () => {
     accountMenu.classList.add("hidden");
     accountButton.setAttribute("aria-expanded", "false");
-    loginDialog.showModal();
+    teacherLoginDialog.showModal();
   });
 
-  document.getElementById("cancel-login").addEventListener("click", () => {
-    loginForm.reset();
-    loginError.className = "hidden";
-    loginError.textContent = "";
-    loginDialog.close();
+  document.getElementById("cancel-teacher-login").addEventListener("click", () => {
+    teacherLoginForm.reset();
+    teacherLoginError.className = "hidden";
+    teacherLoginError.textContent = "";
+    teacherLoginDialog.close();
   });
 
-  loginForm.addEventListener("submit", async (event) => {
+  teacherLoginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    loginError.className = "hidden";
-    loginError.textContent = "";
-    const username = document.getElementById("username").value.trim();
-    const password = document.getElementById("password").value;
+    teacherLoginError.className = "hidden";
+    teacherLoginError.textContent = "";
+    const username = document.getElementById("teacher-username").value.trim();
+    const password = document.getElementById("teacher-password").value;
 
     try {
-      const response = await fetch("/auth/login", {
+      const response = await fetch("/auth/teacher-login", {
         method: "POST",
         headers: {
           Authorization: authorizationHeader(username, password),
@@ -301,26 +291,27 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const result = await response.json();
       if (!response.ok) {
-        loginError.textContent = result.detail || "Unable to log in.";
-        loginError.className = "error";
-        document.getElementById("password").value = "";
+        teacherLoginError.textContent =
+          result.detail || "Unable to log in.";
+        teacherLoginError.className = "error";
+        document.getElementById("teacher-password").value = "";
         return;
       }
 
       teacherAuthorization = authorizationHeader(username, password);
       updateTeacherControls(result.username);
-      loginForm.reset();
-      loginDialog.close();
+      teacherLoginForm.reset();
+      teacherLoginDialog.close();
       fetchActivities();
       showMessage(`Signed in as ${result.username}.`, "success");
     } catch (error) {
-      loginError.textContent = "Unable to log in. Please try again.";
-      loginError.className = "error";
+      teacherLoginError.textContent = "Unable to log in. Please try again.";
+      teacherLoginError.className = "error";
       console.error("Error logging in:", error);
     }
   });
 
-  logoutButton.addEventListener("click", () => {
+  teacherLogoutButton.addEventListener("click", () => {
     teacherAuthorization = null;
     updateTeacherControls();
     accountMenu.classList.add("hidden");
@@ -422,7 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("logout-button").addEventListener("click", () => {
+  document.getElementById("complaint-logout-button").addEventListener("click", () => {
     currentUser = null;
     authorization = null;
     loginForm.reset();

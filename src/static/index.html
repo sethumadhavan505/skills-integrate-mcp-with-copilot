@@ -25,7 +25,7 @@
         </button>
         <div id="account-menu" class="account-menu hidden">
           <button id="login-button" type="button">Teacher login</button>
-          <button id="logout-button" class="hidden" type="button">
+          <button id="teacher-logout-button" class="hidden" type="button">
             Log out
           </button>
         </div>
@@ -83,7 +83,7 @@
         </form>
         <div id="account-info" class="hidden">
           <p id="signed-in-user"></p>
-          <button id="logout-button" type="button">Sign Out</button>
+          <button id="complaint-logout-button" type="button">Sign Out</button>
         </div>
       </section>
 
@@ -146,27 +146,27 @@
       </section>
     </main>
 
-    <dialog id="login-dialog" aria-labelledby="login-title">
-      <form id="login-form">
-        <h2 id="login-title">Teacher login</h2>
+    <dialog id="teacher-login-dialog" aria-labelledby="teacher-login-title">
+      <form id="teacher-login-form">
+        <h2 id="teacher-login-title">Teacher login</h2>
         <div class="form-group">
-          <label for="username">Username:</label>
-          <input id="username" name="username" autocomplete="username" required />
+          <label for="teacher-username">Username:</label>
+          <input id="teacher-username" name="username" autocomplete="username" required />
         </div>
         <div class="form-group">
-          <label for="password">Password:</label>
+          <label for="teacher-password">Password:</label>
           <input
-            id="password"
+            id="teacher-password"
             name="password"
             type="password"
             autocomplete="current-password"
             required
           />
         </div>
-        <p id="login-error" class="hidden" role="alert"></p>
+        <p id="teacher-login-error" class="hidden" role="alert"></p>
         <div class="dialog-actions">
           <button type="submit">Log in</button>
-          <button id="cancel-login" class="secondary-button" type="button">
+          <button id="cancel-teacher-login" class="secondary-button" type="button">
             Cancel
           </button>
         </div>
