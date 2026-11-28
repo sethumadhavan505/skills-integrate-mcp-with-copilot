@@ -72,6 +72,85 @@
         </form>
         <div id="message" class="hidden"></div>
       </section>
+
+      <section id="student-dashboard">
+        <h3>Student points and results</h3>
+        <form id="dashboard-form">
+          <div class="form-group">
+            <label for="dashboard-email">Student Email:</label>
+            <input type="email" id="dashboard-email" required placeholder="your-email@mergington.edu" />
+          </div>
+          <button type="submit">View my dashboard</button>
+        </form>
+        <div id="dashboard-content" aria-live="polite"></div>
+        <h4>Student rankings</h4>
+        <ol id="rankings-list"><li>Loading rankings...</li></ol>
+      </section>
+
+      <section id="staff-results">
+        <h3>Staff results console</h3>
+        <form id="staff-login-form">
+          <div class="form-group">
+            <label for="staff-username">Staff username:</label>
+            <input type="text" id="staff-username" required autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label for="staff-password">Staff password:</label>
+            <input type="password" id="staff-password" required autocomplete="current-password" />
+          </div>
+          <button type="submit">Staff login</button>
+        </form>
+        <div id="staff-panel" class="hidden">
+          <form id="result-form">
+            <h4>Publish activity result</h4>
+            <div class="form-group">
+              <label for="result-activity">Activity:</label>
+              <select id="result-activity" required>
+                <option value="">-- Select an activity --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="result-summary">Result summary:</label>
+              <textarea id="result-summary" required maxlength="2000"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="result-attachment">Optional result image or document URL:</label>
+              <input type="url" id="result-attachment" />
+            </div>
+            <div class="form-group">
+              <label for="first-place">First place (comma-separated student emails):</label>
+              <input type="text" id="first-place" />
+            </div>
+            <div class="form-group">
+              <label for="second-place">Second place (comma-separated student emails):</label>
+              <input type="text" id="second-place" />
+            </div>
+            <div class="form-group">
+              <label for="third-place">Third place (comma-separated student emails):</label>
+              <input type="text" id="third-place" />
+            </div>
+            <div class="form-group">
+              <label for="participation">Participation (comma-separated student emails):</label>
+              <input type="text" id="participation" />
+            </div>
+            <button type="submit">Publish result</button>
+          </form>
+          <form id="points-form">
+            <h4>Points awarded</h4>
+            <div class="points-fields">
+              <label>First <input type="number" id="points-first" min="0" required /></label>
+              <label>Second <input type="number" id="points-second" min="0" required /></label>
+              <label>Third <input type="number" id="points-third" min="0" required /></label>
+              <label>Participation <input type="number" id="points-participation" min="0" required /></label>
+            </div>
+            <button type="submit">Save points</button>
+          </form>
+          <button type="button" id="reports-button">View result and points reports</button>
+          <button type="button" id="staff-logout">Log out</button>
+          <pre id="reports-output"></pre>
+        </div>
+        <div id="staff-message" class="hidden" aria-live="polite"></div>
+      </section>
     </main>
 
     <footer>

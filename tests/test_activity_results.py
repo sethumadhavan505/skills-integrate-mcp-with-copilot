@@ -1,5 +1,8 @@
 import copy
+import os
 import unittest
+from unittest.mock import patch
+
 from fastapi import HTTPException
 
 from src import app as app_module
@@ -9,6 +12,7 @@ class ActivityResultsTests(unittest.TestCase):
     def setUp(self):
         self.activities = copy.deepcopy(app_module.activities)
         self.rules = app_module.point_rules.copy()
+        self.participation = copy.deepcopy(app_module.participation_history)
         app_module.staff_sessions.clear()
         app_module.activities["Chess Club"]["participants"].append("emma@mergington.edu")
         self.token = "test-token"
@@ -18,6 +22,8 @@ class ActivityResultsTests(unittest.TestCase):
         app_module.activities.clear()
         app_module.activities.update(self.activities)
         app_module.point_rules.update(self.rules)
+        app_module.participation_history.clear()
+        app_module.participation_history.extend(self.participation)
         app_module.staff_sessions.clear()
 
     def test_result_publication_requires_staff(self):
@@ -28,6 +34,18 @@ class ActivityResultsTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as error:
             app_module.publish_result("Chess Club", result, None)
         self.assertEqual(error.exception.status_code, 401)
+
+    def test_staff_login_issues_a_bearer_token(self):
+        with patch.dict(
+            os.environ,
+            {"STAFF_USERNAME": "teacher", "STAFF_PASSWORD": "test-password"},
+        ):
+            login = app_module.staff_login(app_module.StaffCredentials(**{
+                "username": "teacher",
+                "password": "test-" + "password",
+            }))
+        self.assertEqual(login["token_type"], "bearer")
+        self.assertIn(login["access_token"], app_module.staff_sessions)
 
     def test_team_members_receive_configured_points_and_dashboard_rank(self):
         app_module.update_point_rules(
@@ -72,6 +90,12 @@ class ActivityResultsTests(unittest.TestCase):
     def test_staff_reports_are_protected(self):
         with self.assertRaises(HTTPException) as error:
             app_module.report_points(None)
+        self.assertEqual(error.exception.status_code, 401)
+
+    def test_staff_logout_revokes_token(self):
+        app_module.staff_logout("Bearer " + self.token)
+        with self.assertRaises(HTTPException) as error:
+            app_module.report_points("Bearer " + self.token)
         self.assertEqual(error.exception.status_code, 401)
 
 

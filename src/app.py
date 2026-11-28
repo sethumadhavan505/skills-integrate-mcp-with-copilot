@@ -86,6 +86,15 @@ activities = {
 
 point_rules = {"first": 3, "second": 2, "third": 1, "participation": 0}
 staff_sessions = set()
+participation_history = [
+    {
+        "email": email,
+        "activity": activity_name,
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+    }
+    for activity_name, activity in activities.items()
+    for email in activity["participants"]
+]
 
 
 class StaffCredentials(BaseModel):
@@ -137,6 +146,10 @@ def require_staff(authorization: Optional[str]):
     token = authorization.removeprefix("Bearer ").strip() if authorization else ""
     if not token or token not in staff_sessions:
         raise HTTPException(status_code=401, detail="Staff login required")
+
+
+def model_data(model):
+    return model.model_dump() if hasattr(model, "model_dump") else model.dict()
 
 
 def points_by_student():
@@ -203,6 +216,14 @@ def staff_login(credentials: StaffCredentials):
     return {"access_token": token, "token_type": "bearer"}
 
 
+@app.post("/staff/logout")
+def staff_logout(authorization: Optional[str] = Header(None)):
+    require_staff(authorization)
+    token = authorization.removeprefix("Bearer ").strip()
+    staff_sessions.remove(token)
+    return {"message": "Logged out"}
+
+
 @app.get("/points/config")
 def get_point_rules():
     return point_rules
@@ -211,7 +232,7 @@ def get_point_rules():
 @app.put("/points/config")
 def update_point_rules(rules: PointRules, authorization: Optional[str] = Header(None)):
     require_staff(authorization)
-    point_rules.update(rules.model_dump())
+    point_rules.update(model_data(rules))
     return point_rules
 
 
@@ -231,7 +252,7 @@ def publish_result(
         ("third_place", "third"),
         ("participation", "participation"),
     )
-    result_data = result.model_dump()
+    result_data = model_data(result)
     entered_emails = [email for field, _ in placements for email in result_data[field]]
     if not entered_emails:
         raise HTTPException(status_code=400, detail="At least one participant is required")
@@ -247,6 +268,14 @@ def publish_result(
         "participants": result_participants(result_data),
     }
     activities[activity_name].setdefault("results", []).append(record)
+    participation_history.extend(
+        {
+            "email": person["email"],
+            "activity": activity_name,
+            "recorded_at": record["published_at"],
+        }
+        for person in record["participants"]
+    )
     return record
 
 
@@ -258,10 +287,7 @@ def get_rankings():
 @app.get("/students/{email}/dashboard")
 def get_student_dashboard(email: str):
     results = []
-    recent_participation = []
     for activity_name, activity in activities.items():
-        if email in activity["participants"]:
-            recent_participation.append({"activity": activity_name})
         for result in activity.get("results", []):
             participant_result = next(
                 (person for person in result["participants"] if person["email"] == email),
@@ -277,13 +303,25 @@ def get_student_dashboard(email: str):
                     "points": participant_result["points"],
                 })
     results.sort(key=lambda result: result["published_at"], reverse=True)
+    recent_participation = [
+        {
+            "activity": item["activity"],
+            "recorded_at": item["recorded_at"],
+        }
+        for item in participation_history
+        if item["email"] == email
+    ]
+    recent_participation.sort(
+        key=lambda item: item["recorded_at"] or "",
+        reverse=True,
+    )
     student_ranking = next(
         (entry for entry in ranked_students() if entry["email"] == email),
         {"rank": None, "email": email, "points": 0},
     )
     return {
         **student_ranking,
-        "recent_participation": recent_participation,
+        "recent_participation": recent_participation[:5],
         "recent_results": results[:5],
     }
 
@@ -326,6 +364,11 @@ def signup_for_activity(activity_name: str, email: str):
 
     # Add student
     activity["participants"].append(email)
+    participation_history.append({
+        "email": email,
+        "activity": activity_name,
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+    })
     return {"message": f"Signed up {email} for {activity_name}"}
 
 
