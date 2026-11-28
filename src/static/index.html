@@ -10,6 +10,18 @@
     <header>
       <h1>Mergington High School</h1>
       <h2>Extracurricular Activities</h2>
+      <div class="staff-access">
+        <button id="staff-login-toggle" type="button">Staff Login</button>
+        <form id="staff-login-form" class="hidden">
+          <label for="staff-username">Username:</label>
+          <input id="staff-username" autocomplete="username" required />
+          <label for="staff-password">Password:</label>
+          <input id="staff-password" type="password" autocomplete="current-password" required />
+          <button type="submit">Log In</button>
+        </form>
+        <button id="staff-logout" class="hidden" type="button">Log Out</button>
+        <p id="staff-message" class="hidden" role="status"></p>
+      </div>
     </header>
 
     <section class="mascot-gallery" aria-labelledby="mascots-heading">
@@ -70,6 +82,8 @@
           </div>
           <button type="submit">Sign Up</button>
         </form>
+        <button id="attendance-check" type="button">Check My Attendance</button>
+        <p id="attendance-result" class="hidden" role="status"></p>
         <div id="message" class="hidden"></div>
       </section>
     </main>
