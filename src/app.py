@@ -5,14 +5,31 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
+<<<<<<< HEAD
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
+=======
 import base64
 import binascii
 import json
+>>>>>>> origin/main
 import os
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
+<<<<<<< HEAD
+if __package__:
+    from .teacher_auth import verify_teacher_credentials
+else:
+    from teacher_auth import verify_teacher_credentials
+
+app = FastAPI(title="Mergington High School API",
+              description="API for viewing and signing up for extracurricular activities")
+teacher_auth = HTTPBasic()
+=======
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -38,6 +55,7 @@ class ComplaintReply(BaseModel):
 
 class ComplaintUpdate(BaseModel):
     status: str
+>>>>>>> origin/main
 
 # Mount the static files directory
 current_dir = Path(__file__).parent
@@ -262,8 +280,31 @@ def get_activities():
     return activities
 
 
+def require_teacher(
+    credentials: HTTPBasicCredentials = Depends(teacher_auth),
+) -> str:
+    if not verify_teacher_credentials(
+        credentials.username, credentials.password
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid teacher credentials",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return credentials.username
+
+
+@app.post("/auth/login")
+def login(username: str = Depends(require_teacher)):
+    return {"username": username}
+
+
 @app.post("/activities/{activity_name}/signup")
-def signup_for_activity(activity_name: str, email: str):
+def signup_for_activity(
+    activity_name: str,
+    email: str,
+    _: str = Depends(require_teacher),
+):
     """Sign up a student for an activity"""
     # Validate activity exists
     if activity_name not in activities:
@@ -285,7 +326,11 @@ def signup_for_activity(activity_name: str, email: str):
 
 
 @app.delete("/activities/{activity_name}/unregister")
-def unregister_from_activity(activity_name: str, email: str):
+def unregister_from_activity(
+    activity_name: str,
+    email: str,
+    _: str = Depends(require_teacher),
+):
     """Unregister a student from an activity"""
     # Validate activity exists
     if activity_name not in activities:
