@@ -104,7 +104,7 @@ class ProfileApiTests(unittest.TestCase):
 
         login_input = api.LoginInput(**student.model_dump(include={"email", "password"}))
         with self.assertRaises(HTTPException):
-            api.login(login_input)
+            api.login_profile_account(login_input)
         with self.assertRaises(HTTPException):
             api.signup_for_activity("Chess Club", student.email, account=None)
 
@@ -112,7 +112,7 @@ class ProfileApiTests(unittest.TestCase):
         api.verify_student_email(api.EmailVerificationInput(
             email=student.email, token=token
         ))
-        self.assertEqual(api.login(login_input)["role"], "student")
+        self.assertEqual(api.login_profile_account(login_input)["role"], "student")
 
     def test_student_registration_fails_when_verification_email_cannot_be_sent(self):
         with patch.dict("os.environ", {"SMTP_HOST": ""}):
@@ -208,7 +208,12 @@ class ProfileApiTests(unittest.TestCase):
     def test_activity_signup_preserves_legacy_flow_and_rejects_staff(self):
         activity = "Chess Club"
         email = "legacy@mergington.edu"
-        api.signup_for_activity(activity, email)
+        with self.assertRaises(HTTPException) as error:
+            api.signup_for_activity(activity, email)
+        self.assertEqual(error.exception.status_code, 401)
+        api.signup_for_activity(
+            activity, email, teacher={"email": "teacher", "role": "staff"}
+        )
         self.assertIn(email, api.activities[activity]["participants"])
 
         staff_member = self.staff_input()
@@ -252,7 +257,7 @@ class ProfileApiTests(unittest.TestCase):
         self.assertEqual(updated["status"], "inactive")
         login_input = api.LoginInput(**student.model_dump(include={"email", "password"}))
         with self.assertRaises(HTTPException):
-            api.login(login_input)
+            api.login_profile_account(login_input)
         with self.assertRaises(HTTPException):
             api._require_staff({"role": "student"})
 
