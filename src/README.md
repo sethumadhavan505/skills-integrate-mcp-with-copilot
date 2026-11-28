@@ -18,12 +18,6 @@ A super simple FastAPI application that allows students to view and sign up for 
 2. Configure accounts and run the application:
 
    ```
-<<<<<<< HEAD
-   uvicorn app:app --reload
-   ```
-
-   Run this command from the `src` directory.
-=======
    export SCHOOL_USERS='{"student@mergington.edu":{"password":"<student-password>","role":"student"},"staff@mergington.edu":{"password":"<staff-password>","role":"staff"}}'
    cd src
    uvicorn app:app --reload
@@ -33,7 +27,6 @@ A super simple FastAPI application that allows students to view and sign up for 
    passwords and roles (`student`, `staff`, or `admin`). There are no default
    accounts. Use securely managed passwords and keep this environment setting
    private.
->>>>>>> origin/main
 
 3. Open your browser and go to:
    - API documentation: http://localhost:8000/docs
@@ -44,10 +37,16 @@ A super simple FastAPI application that allows students to view and sign up for 
 | Method | Endpoint                                                          | Description                                                         |
 | ------ | ----------------------------------------------------------------- | ------------------------------------------------------------------- |
 | GET    | `/activities`                                                     | Get all activities with their details and current participant count |
-<<<<<<< HEAD
 | POST   | `/auth/login`                                                     | Validate teacher credentials using HTTP Basic authentication        |
+| POST   | `/auth/account-login`                                              | Validate a configured school account using HTTP Basic authentication |
 | POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up a student (teacher credentials required)                    |
 | DELETE | `/activities/{activity_name}/unregister?email=student@mergington.edu` | Unregister a student (teacher credentials required)                 |
+| POST   | `/complaints` | Submit a complaint as an authenticated student |
+| GET    | `/complaints` | List a student's own complaints or all complaints for staff |
+| GET    | `/complaints/{id}` | View an authorized complaint thread |
+| PATCH  | `/complaints/{id}` | Update status to `New`, `Processing`, or `Resolved` as staff |
+| POST   | `/complaints/{id}/replies` | Add a staff reply |
+| GET    | `/complaints/{id}/attachment` | Download an attachment from an authorized complaint |
 
 Teacher credentials are stored in `teacher_credentials.json` as PBKDF2 password
 hashes. The empty schema is in `teacher_credentials.example.json`; no account
@@ -61,16 +60,6 @@ The command prompts for the password without echoing it. Keep
 `teacher_credentials.json` private and do not commit it. The browser keeps the
 teacher's HTTP Basic credentials in memory only until sign-out or page reload;
 use HTTPS when exposing the app beyond localhost.
-=======
-| POST   | `/activities/{activity_name}/signup?email=student@mergington.edu` | Sign up for an activity                                             |
-| POST   | `/auth/login` | Validate a configured account using HTTP Basic authentication |
-| POST   | `/complaints` | Submit a complaint as an authenticated student |
-| GET    | `/complaints` | List a student's own complaints or all complaints for staff |
-| GET    | `/complaints/{id}` | View an authorized complaint thread |
-| PATCH  | `/complaints/{id}` | Update status to `New`, `Processing`, or `Resolved` as staff |
-| POST   | `/complaints/{id}/replies` | Add a staff reply |
-| GET    | `/complaints/{id}/attachment` | Download an attachment from an authorized complaint |
->>>>>>> origin/main
 
 ## Data Model
 

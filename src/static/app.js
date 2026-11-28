@@ -4,16 +4,22 @@ document.addEventListener("DOMContentLoaded", () => {
   const complaintActivitySelect = document.getElementById("complaint-activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
-<<<<<<< HEAD
   const accountButton = document.getElementById("account-button");
   const accountMenu = document.getElementById("account-menu");
   const loginButton = document.getElementById("login-button");
   const logoutButton = document.getElementById("logout-button");
   const loginDialog = document.getElementById("login-dialog");
-  const loginForm = document.getElementById("login-form");
+  const teacherLoginForm = document.getElementById("teacher-login-form");
   const loginError = document.getElementById("login-error");
   const teacherStatus = document.getElementById("teacher-status");
   let teacherAuthorization = null;
+  const loginForm = document.getElementById("login-form");
+  const complaintLogoutButton = document.getElementById("complaint-logout-button");
+  const accountInfo = document.getElementById("account-info");
+  const complaintForm = document.getElementById("complaint-form");
+  const complaintsList = document.getElementById("complaints-list");
+  let currentUser = null;
+  let authorization = null;
 
   function updateTeacherControls(username = null) {
     const isTeacher = username !== null;
@@ -43,22 +49,11 @@ document.addEventListener("DOMContentLoaded", () => {
       return entities[character];
     });
   }
-=======
-  const loginForm = document.getElementById("login-form");
-  const accountInfo = document.getElementById("account-info");
-  const complaintForm = document.getElementById("complaint-form");
-  const complaintsList = document.getElementById("complaints-list");
-  let currentUser = null;
-  let authorization = null;
->>>>>>> origin/main
-
   function showMessage(message, type) {
     messageDiv.textContent = message;
     messageDiv.className = type;
     messageDiv.classList.remove("hidden");
-<<<<<<< HEAD
     setTimeout(() => messageDiv.classList.add("hidden"), 5000);
-=======
   }
 
   async function complaintRequest(url, options = {}) {
@@ -182,7 +177,6 @@ document.addEventListener("DOMContentLoaded", () => {
       complaintsList.replaceChildren();
       addText(complaintsList, "p", error.message);
     }
->>>>>>> origin/main
   }
 
   // Function to fetch activities from API
@@ -193,12 +187,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // Clear loading message
       activitiesList.innerHTML = "";
-<<<<<<< HEAD
-      activitySelect.replaceChildren(activitySelect.options[0]);
-=======
       activitySelect.replaceChildren(new Option("-- Select an activity --", ""));
       complaintActivitySelect.replaceChildren(new Option("-- No activity --", ""));
->>>>>>> origin/main
 
       // Populate activities list
       Object.entries(activities).forEach(([name, details]) => {
@@ -279,13 +269,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("cancel-login").addEventListener("click", () => {
-    loginForm.reset();
+    teacherLoginForm.reset();
     loginError.className = "hidden";
     loginError.textContent = "";
     loginDialog.close();
   });
 
-  loginForm.addEventListener("submit", async (event) => {
+  teacherLoginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     loginError.className = "hidden";
     loginError.textContent = "";
@@ -309,7 +299,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       teacherAuthorization = authorizationHeader(username, password);
       updateTeacherControls(result.username);
-      loginForm.reset();
+      teacherLoginForm.reset();
       loginDialog.close();
       fetchActivities();
       showMessage(`Signed in as ${result.username}.`, "success");
@@ -403,7 +393,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const password = document.getElementById("login-password").value;
     const credentials = btoa(`${email}:${password}`);
     try {
-      const response = await fetch("/auth/login", {
+      const response = await fetch("/auth/account-login", {
         method: "POST",
         headers: { Authorization: `Basic ${credentials}` },
       });
@@ -422,7 +412,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("logout-button").addEventListener("click", () => {
+  complaintLogoutButton.addEventListener("click", () => {
     currentUser = null;
     authorization = null;
     loginForm.reset();

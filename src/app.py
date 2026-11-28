@@ -5,22 +5,20 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-<<<<<<< HEAD
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
-=======
 import base64
 import binascii
 import json
->>>>>>> origin/main
 import os
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
-<<<<<<< HEAD
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import RedirectResponse, Response
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
 if __package__:
     from .teacher_auth import verify_teacher_credentials
 else:
@@ -29,15 +27,6 @@ else:
 app = FastAPI(title="Mergington High School API",
               description="API for viewing and signing up for extracurricular activities")
 teacher_auth = HTTPBasic()
-=======
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import RedirectResponse, Response
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
-
-app = FastAPI(title="Mergington High School API",
-              description="API for viewing and signing up for extracurricular activities")
 security = HTTPBasic()
 
 
@@ -55,7 +44,6 @@ class ComplaintReply(BaseModel):
 
 class ComplaintUpdate(BaseModel):
     status: str
->>>>>>> origin/main
 
 # Mount the static files directory
 current_dir = Path(__file__).parent
@@ -158,8 +146,8 @@ def find_complaint(complaint_id: int, user):
     return complaint
 
 
-@app.post("/auth/login")
-def login(user=Depends(get_current_user)):
+@app.post("/auth/account-login")
+def account_login(user=Depends(get_current_user)):
     return {"email": user["email"], "role": user["role"]}
 
 
