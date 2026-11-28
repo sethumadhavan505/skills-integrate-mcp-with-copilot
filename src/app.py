@@ -262,6 +262,11 @@ def get_certificate(activity_name: str, email: str, student_email: str | None = 
                 detail="Staff must provide a student email to view a certificate",
             )
     else:
+        if student_email and student_email != requester:
+            raise HTTPException(
+                status_code=403,
+                detail="Not authorized to view another student's certificate",
+            )
         target_email = requester
 
     is_participant = target_email in activities[activity_name]["participants"]
