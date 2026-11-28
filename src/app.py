@@ -5,14 +5,26 @@ A super simple FastAPI application that allows students to view and sign up
 for extracurricular activities at Mergington High School.
 """
 
-from fastapi import FastAPI, HTTPException
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+from datetime import date, datetime, timedelta, timezone
+import hashlib
+import hmac
 import os
 from pathlib import Path
+import re
+import secrets
+import smtplib
+from email.message import EmailMessage
+from typing import Literal
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field, validator
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 
 app = FastAPI(title="Mergington High School API",
               description="API for viewing and signing up for extracurricular activities")
+bearer_scheme = HTTPBearer(auto_error=False)
 
 # Mount the static files directory
 current_dir = Path(__file__).parent
@@ -77,6 +89,311 @@ activities = {
     }
 }
 
+students = {}
+staff = {}
+credentials = {}
+sessions = {}
+password_reset_tokens = {}
+
+
+class ProfileInput(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+
+    @validator("name")
+    def name_must_not_be_blank(cls, value):
+        if not value.strip():
+            raise ValueError("Name must not be blank")
+        return value.strip()
+
+    @validator("email")
+    def school_email_must_be_valid(cls, value):
+        value = value.strip().lower()
+        local_part, separator, domain = value.partition("@")
+        local_part_pattern = r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+        if (
+            not separator
+            or domain != "mergington.edu"
+            or re.fullmatch(local_part_pattern, local_part) is None
+        ):
+            raise ValueError("Email must be a valid @mergington.edu address")
+        return value
+
+    class Config:
+        extra = "forbid"
+
+
+class StudentInput(ProfileInput):
+    course: str = Field(..., min_length=1, max_length=100)
+    gender: str = Field(..., min_length=1, max_length=50)
+    date_of_birth: date
+    language: str = Field(..., min_length=1, max_length=50)
+    elective: str = Field(..., min_length=1, max_length=100)
+    extension_activity: str = Field(..., min_length=1, max_length=100)
+
+    @validator("course", "gender", "language", "elective", "extension_activity")
+    def values_must_not_be_blank(cls, value):
+        if not value.strip():
+            raise ValueError("Profile fields must not be blank")
+        return value.strip()
+
+    @validator("date_of_birth")
+    def date_of_birth_must_be_in_the_past(cls, value):
+        if value > date.today():
+            raise ValueError("Date of birth cannot be in the future")
+        return value
+
+
+class StaffInput(ProfileInput):
+    role: Literal["teacher", "administrator", "counselor", "staff"]
+    department: str = Field(..., min_length=1, max_length=100)
+
+    @validator("role", "department")
+    def values_must_not_be_blank(cls, value):
+        if not value.strip():
+            raise ValueError("Profile fields must not be blank")
+        return value.strip()
+
+
+class LoginInput(BaseModel):
+    email: str
+    password: str
+
+
+class PasswordResetInput(BaseModel):
+    email: str
+
+
+class PasswordResetConfirmation(BaseModel):
+    email: str
+    token: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class AccountStatusUpdate(BaseModel):
+    status: Literal["active", "inactive"]
+
+
+def _model_data(model):
+    if hasattr(model, "model_dump"):
+        return model.model_dump()
+    return model.dict()
+
+
+def _password_hash(password):
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
+    return f"{salt.hex()}:{digest.hex()}"
+
+
+def _password_matches(password, stored_hash):
+    salt_hex, digest_hex = stored_hash.split(":", 1)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode(), bytes.fromhex(salt_hex), 310_000
+    )
+    return hmac.compare_digest(digest.hex(), digest_hex)
+
+
+def _public_profile(profile):
+    return {key: value for key, value in profile.items() if key != "password"}
+
+
+def _get_account(email):
+    normalized_email = email.strip().lower()
+    if normalized_email in students:
+        return "student", students[normalized_email]
+    if normalized_email in staff:
+        return "staff", staff[normalized_email]
+    return None, None
+
+
+def _current_account(
+    credentials_header: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+):
+    if not credentials_header:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    email = sessions.get(credentials_header.credentials)
+    role, profile = _get_account(email) if email else (None, None)
+    if not profile or profile["status"] != "active":
+        raise HTTPException(status_code=401, detail="Invalid or inactive account")
+    return {"email": email, "role": role, "profile": profile}
+
+
+def _optional_account(
+    credentials_header: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+):
+    if not credentials_header:
+        return None
+    return _current_account(credentials_header)
+
+
+def _require_staff(account=Depends(_current_account)):
+    if account["role"] != "staff":
+        raise HTTPException(status_code=403, detail="Staff access required")
+    return account
+
+
+def _send_password_reset_email(email, token):
+    smtp_host = os.getenv("SMTP_HOST")
+    if not smtp_host:
+        return False
+
+    message = EmailMessage()
+    message["Subject"] = "Mergington High School password reset"
+    message["From"] = os.getenv("SMTP_FROM", "noreply@mergington.edu")
+    message["To"] = email
+    message.set_content(
+        "Use this one-time token to reset your password. "
+        "It expires in 30 minutes:\n\n" + token
+    )
+
+    with smtplib.SMTP(smtp_host, int(os.getenv("SMTP_PORT", "587"))) as server:
+        server.starttls()
+        smtp_username = os.getenv("SMTP_USERNAME")
+        smtp_password = os.getenv("SMTP_PASSWORD")
+        if smtp_username and smtp_password:
+            server.login(smtp_username, smtp_password)
+        server.send_message(message)
+    return True
+
+
+@app.post("/students", status_code=201)
+def create_student(student: StudentInput):
+    profile = _model_data(student)
+    email = profile.pop("email")
+    password = profile.pop("password")
+    if email in credentials:
+        raise HTTPException(status_code=409, detail="An account already exists")
+
+    profile.update({"email": email, "status": "active"})
+    students[email] = profile
+    credentials[email] = _password_hash(password)
+    return _public_profile(profile)
+
+
+@app.post("/staff", status_code=201)
+def create_staff(
+    staff_member: StaffInput,
+    registration_key: str = Header(default="", alias="X-Staff-Registration-Key"),
+):
+    configured_key = os.getenv("STAFF_REGISTRATION_KEY")
+    if not configured_key or not hmac.compare_digest(registration_key, configured_key):
+        raise HTTPException(status_code=403, detail="Staff registration is restricted")
+
+    profile = _model_data(staff_member)
+    email = profile.pop("email")
+    password = profile.pop("password")
+    if email in credentials:
+        raise HTTPException(status_code=409, detail="An account already exists")
+
+    profile.update({"email": email, "status": "active"})
+    staff[email] = profile
+    credentials[email] = _password_hash(password)
+    return _public_profile(profile)
+
+
+@app.post("/accounts/login")
+def login(login_data: LoginInput):
+    email = login_data.email.strip().lower()
+    role, profile = _get_account(email)
+    password_hash = credentials.get(email)
+    if (
+        not profile
+        or profile["status"] != "active"
+        or not password_hash
+        or not _password_matches(login_data.password, password_hash)
+    ):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    token = secrets.token_urlsafe(32)
+    sessions[token] = email
+    return {"access_token": token, "token_type": "bearer", "role": role}
+
+
+@app.post("/accounts/password-reset")
+def request_password_reset(reset_request: PasswordResetInput):
+    email = reset_request.email.strip().lower()
+    role, _ = _get_account(email)
+    if role:
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        password_reset_tokens[email] = {
+            "token_hash": token_hash,
+            "expires_at": datetime.now(timezone.utc) + timedelta(minutes=30),
+        }
+        try:
+            if not _send_password_reset_email(email, token):
+                password_reset_tokens.pop(email, None)
+        except (OSError, smtplib.SMTPException, ValueError):
+            password_reset_tokens.pop(email, None)
+
+    return {"message": "If that account exists, password reset instructions were sent"}
+
+
+@app.post("/accounts/password-reset/confirm")
+def confirm_password_reset(reset_confirmation: PasswordResetConfirmation):
+    email = reset_confirmation.email.strip().lower()
+    reset = password_reset_tokens.get(email)
+    if (
+        not reset
+        or reset["expires_at"] <= datetime.now(timezone.utc)
+        or not hmac.compare_digest(
+            reset["token_hash"],
+            hashlib.sha256(reset_confirmation.token.encode()).hexdigest(),
+        )
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+
+    credentials[email] = _password_hash(reset_confirmation.new_password)
+    password_reset_tokens.pop(email, None)
+    for token, session_email in list(sessions.items()):
+        if session_email == email:
+            sessions.pop(token, None)
+    return {"message": "Password reset successfully"}
+
+
+@app.get("/students")
+def get_students(account=Depends(_require_staff)):
+    return {email: _public_profile(profile) for email, profile in students.items()}
+
+
+@app.get("/students/{email}")
+def get_student(email: str, account=Depends(_current_account)):
+    email = email.strip().lower()
+    if account["role"] != "staff" and account["email"] != email:
+        raise HTTPException(status_code=403, detail="You may only view your own profile")
+    if email not in students:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    return _public_profile(students[email])
+
+
+@app.get("/staff")
+def get_staff(account=Depends(_require_staff)):
+    return {email: _public_profile(profile) for email, profile in staff.items()}
+
+
+@app.get("/staff/{email}")
+def get_staff_profile(email: str, account=Depends(_require_staff)):
+    email = email.strip().lower()
+    if email not in staff:
+        raise HTTPException(status_code=404, detail="Staff profile not found")
+    return _public_profile(staff[email])
+
+
+@app.patch("/accounts/{email}/status")
+def update_account_status(
+    email: str,
+    status_update: AccountStatusUpdate,
+    account=Depends(_require_staff),
+):
+    email = email.strip().lower()
+    role, profile = _get_account(email)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Account not found")
+    profile["status"] = status_update.status
+    return {"email": email, "role": role, "status": profile["status"]}
+
 
 @app.get("/")
 def root():
@@ -89,7 +406,11 @@ def get_activities():
 
 
 @app.post("/activities/{activity_name}/signup")
-def signup_for_activity(activity_name: str, email: str):
+def signup_for_activity(
+    activity_name: str,
+    email: str,
+    account=Depends(_optional_account),
+):
     """Sign up a student for an activity"""
     # Validate activity exists
     if activity_name not in activities:
@@ -98,20 +419,35 @@ def signup_for_activity(activity_name: str, email: str):
     # Get the specific activity
     activity = activities[activity_name]
 
+    normalized_email = email.strip().lower()
+    role, profile = _get_account(normalized_email)
+    if role == "staff":
+        raise HTTPException(status_code=403, detail="Staff accounts cannot sign up")
+    if profile and profile["status"] != "active":
+        raise HTTPException(status_code=403, detail="Inactive accounts cannot sign up")
+    if profile and not account:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    if profile and account["email"] != normalized_email:
+        raise HTTPException(status_code=403, detail="You may only sign yourself up")
+
     # Validate student is not already signed up
-    if email in activity["participants"]:
+    if normalized_email in activity["participants"]:
         raise HTTPException(
             status_code=400,
             detail="Student is already signed up"
         )
 
     # Add student
-    activity["participants"].append(email)
-    return {"message": f"Signed up {email} for {activity_name}"}
+    activity["participants"].append(normalized_email)
+    return {"message": f"Signed up {normalized_email} for {activity_name}"}
 
 
 @app.delete("/activities/{activity_name}/unregister")
-def unregister_from_activity(activity_name: str, email: str):
+def unregister_from_activity(
+    activity_name: str,
+    email: str,
+    account=Depends(_optional_account),
+):
     """Unregister a student from an activity"""
     # Validate activity exists
     if activity_name not in activities:
@@ -120,13 +456,24 @@ def unregister_from_activity(activity_name: str, email: str):
     # Get the specific activity
     activity = activities[activity_name]
 
+    normalized_email = email.strip().lower()
+    role, profile = _get_account(normalized_email)
+    if profile and not account:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    if (
+        profile
+        and account["role"] != "staff"
+        and account["email"] != normalized_email
+    ):
+        raise HTTPException(status_code=403, detail="You may only unregister yourself")
+
     # Validate student is signed up
-    if email not in activity["participants"]:
+    if normalized_email not in activity["participants"]:
         raise HTTPException(
             status_code=400,
             detail="Student is not signed up for this activity"
         )
 
     # Remove student
-    activity["participants"].remove(email)
-    return {"message": f"Unregistered {email} from {activity_name}"}
+    activity["participants"].remove(normalized_email)
+    return {"message": f"Unregistered {normalized_email} from {activity_name}"}
