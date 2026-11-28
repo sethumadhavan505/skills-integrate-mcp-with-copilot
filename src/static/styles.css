@@ -41,6 +41,7 @@ body > * {
 }
 
 header {
+  position: relative;
   text-align: center;
   padding: 20px 0;
   margin-bottom: 30px;
@@ -51,8 +52,49 @@ header {
   box-shadow: 0 3px 12px rgba(54, 83, 20, 0.1);
 }
 
+.account-control {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+.account-button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 8px;
+  color: #365314;
+  background: #f1f8e8;
+  border: 1px solid #d5e8b8;
+  border-radius: 50%;
+}
+
+.account-button svg {
+  width: 24px;
+  fill: currentColor;
+}
+
+.account-menu {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  min-width: 150px;
+  padding: 8px;
+  background: white;
+  border: 1px solid #d5e8b8;
+  border-radius: 6px;
+  box-shadow: 0 3px 12px rgba(54, 83, 20, 0.15);
+}
+
+.account-menu button {
+  width: 100%;
+}
+
 header h1 {
   margin-bottom: 10px;
+  padding: 0 48px;
 }
 
 main {
@@ -214,6 +256,47 @@ section h3 {
   font-size: 16px;
 }
 
+.teacher-status {
+  margin-bottom: 16px;
+  color: #4b5563;
+}
+
+dialog {
+  width: min(420px, calc(100% - 32px));
+  margin: auto;
+  padding: 24px;
+  color: #24311a;
+  border: 1px solid #d5e8b8;
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+dialog::backdrop {
+  background: rgba(25, 35, 18, 0.55);
+}
+
+dialog h2 {
+  margin-bottom: 20px;
+  color: #365314;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 10px;
+}
+
+#login-error {
+  margin-bottom: 12px;
+  padding: 8px;
+  border-radius: 4px;
+}
+
+.secondary-button {
+  color: #365314;
+  background: #f1f8e8;
+  border: 1px solid #d5e8b8;
+}
+
 button {
   background-color: #4d7c0f;
   color: white;
@@ -255,6 +338,18 @@ button:hover {
 
 .hidden {
   display: none;
+}
+
+@media (max-width: 480px) {
+  .account-control {
+    top: 8px;
+    right: 8px;
+  }
+
+  header h1 {
+    padding: 0 42px;
+    font-size: 1.5rem;
+  }
 }
 
 footer {
